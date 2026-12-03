@@ -1,6 +1,6 @@
 # SpinWheel
 
-A lightweight browser-based spin wheel with comma/newline input, animated draws, sound, result groups of five and copyable results. Includes illustrative UNIQLO and JD Sports banners.
+A lightweight browser-based spin wheel with comma/newline input, animated draws, sound, customizable result groups (1–200 entries, default 5) and copyable results. Includes illustrative UNIQLO and JD Sports banners.
 
 ## Run
 Open index.html in a browser. No build step or dependencies required.
