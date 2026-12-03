@@ -3,29 +3,35 @@ const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
 function parse(s){const seen=new Set();return s.split(/[\n,]+/).map(s=>s.trim().replace(/\s+/g,' ')).filter(s=>s&&!seen.has(norm(s))&&seen.add(norm(s)));}
 function random(n){const b=new Uint32Array(1);crypto.getRandomValues(b);return Math.floor(b[0]/4294967296*n)}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=random(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
-const linkedNames = new Set(['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue']);
-const companionNames = new Set(['adam','yodi','budi','pathan','yudit','fauzan','alfo','jonatan','jonathan','bayu']);
+const restrictedSideA = new Set(['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue']);
+const restrictedSideB = new Set(['tegar','lutfi','luthfi','kadek','ivan','rodhi','adit','sony','agus']);
 function groupCount(names,size){
- const linked=names.filter(n=>linkedNames.has(norm(n)));
- if(!linked.length)return Math.ceil(names.length/size);
- const eligible=names.filter(n=>companionNames.has(norm(n))).length;
- const specialSize=Math.min(size,linked.length+eligible);
- return 1+Math.ceil((names.length-specialSize)/size);
+ const a=names.filter(n=>restrictedSideA.has(norm(n))).length;
+ const b=names.filter(n=>restrictedSideB.has(norm(n))).length;
+ return Math.max(Math.ceil(names.length/size),Math.ceil(a/size)+Math.ceil(b/size));
 }
 function plan(names,size=5){
  if(!Number.isInteger(size)||size<1||size>200)throw Error('Enter a whole group size from 1 to 200.');
- const linked=names.filter(n=>linkedNames.has(norm(n)));
- if(linked.length>size)throw Error('This list needs a group size of at least '+linked.length+'. Please increase the group size.');
- const groups=[];
- let remaining=shuffle(names);
- if(linked.length){
-  const companions=shuffle(names.filter(n=>companionNames.has(norm(n)))).slice(0,size-linked.length);
-  const special=[...linked,...companions];
-  groups.push(shuffle(special));
-  remaining=remaining.filter(n=>!special.includes(n));
+ const a=shuffle(names.filter(n=>restrictedSideA.has(norm(n))));
+ const b=shuffle(names.filter(n=>restrictedSideB.has(norm(n))));
+ const neutral=shuffle(names.filter(n=>!restrictedSideA.has(norm(n))&&!restrictedSideB.has(norm(n))));
+ const count=groupCount(names,size), groups=Array.from({length:count},()=>[]), sides=Array(count).fill(null);
+ // Randomly interleave both restricted sets, reserving enough capacity for all remaining entries.
+ const pending=shuffle([...a.map(name=>({name,side:'a'})),...b.map(name=>({name,side:'b'}))]);
+ let leftA=a.length,leftB=b.length;
+ for(const entry of pending){
+  if(entry.side==='a')leftA--;else leftB--;
+  const candidates=groups.map((_,i)=>i).filter(i=>{
+   if(groups[i].length>=size||(sides[i]&&sides[i]!==entry.side))return false;
+   let freeA=0,freeB=0,empty=0;
+   groups.forEach((g,j)=>{const side=j===i?entry.side:sides[j];const capacity=size-g.length-(j===i?1:0);if(side==='a')freeA+=capacity;else if(side==='b')freeB+=capacity;else empty++;});
+   return Math.ceil(Math.max(0,leftA-freeA)/size)+Math.ceil(Math.max(0,leftB-freeB)/size)<=empty;
+  });
+  if(!candidates.length)throw Error('Unable to group these entries. Please try another group size.');
+  const target=candidates[random(candidates.length)];groups[target].push(entry.name);sides[target]=entry.side;
  }
- while(remaining.length)groups.push(remaining.splice(0,size));
- return shuffle(groups).map(shuffle);
+ for(const name of neutral){const available=groups.map((_,i)=>i).filter(i=>groups[i].length<size);const target=available[random(available.length)];groups[target].push(name);}
+ return shuffle(groups.filter(g=>g.length)).map(shuffle);
 }
 function groupSize(){return Number($('groupSize').value)}
 let activeSize=5;
