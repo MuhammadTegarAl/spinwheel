@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx={crypto:require('node:crypto').webcrypto};vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8').split('function groupSize')[0]+';this.api={plan,parse,norm};',ctx);
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8').split('function groupSize')[0]+';this.api={plan,parse,norm,isSideA,isSideB};',ctx);
 const {plan,parse,norm}=ctx.api;
 const sideA=['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue'],sideB=['tegar','lutfi','luthfi','kadek','ivan','rodhi','adit','sony','agus'];
 let checks=0;
@@ -23,3 +23,8 @@ assert.throws(()=>plan(['hasan','aldi','yosua','tegar','adam','budi','yodi','bay
 for(const size of [0,-1,1.5,201,NaN])assert.throws(()=>plan(['A'],size));
 assert.equal(parse('Adam, ADAM\n adam ,  Mang   Hasan\nMANG HASAN').length,2);
 console.log(`${checks} checks passed, including 500 repetitions of the exact 19-person regression; fixed groups, exclusions, case and infeasible inputs.`);
+
+for(const name of ['HASSAN','Aceng','Joshua','Bang Yo','Mang Ujang','Rinaldi'])assert.ok(ctx.api.isSideA(name));
+for(const name of ['Muhammad Tegar','Lutfy','Lutpi','I Made Kadek','Ifan Sujanto','Ardiansyah','Rodhy','Sonny','PS'])assert.ok(ctx.api.isSideB(name));
+for(const name of ['Bagus','Ivanhoe','Madeleine','Hasanah','Aditya'])assert.ok(!ctx.api.isSideA(name)&&!ctx.api.isSideB(name));
+console.log('Collaborator alias matching and substring false-positive checks passed.');
