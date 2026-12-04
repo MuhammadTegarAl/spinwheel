@@ -3,37 +3,34 @@ const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
 function parse(s){const seen=new Set();return s.split(/[\n,]+/).map(s=>s.trim().replace(/\s+/g,' ')).filter(s=>s&&!seen.has(norm(s))&&seen.add(norm(s)));}
 function random(n){const b=new Uint32Array(1);crypto.getRandomValues(b);return Math.floor(b[0]/4294967296*n)}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=random(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
-const sideAKeys=['hasan','hassan','aceng','yosua','yoshua','yoshue','joshua','bang yo'];
-const sideAWord=/\b(mang)\b/;
-const sideBKeys=['tegar','m tegar','muhammad tegar','lutfi','luthfi','lutfy','lutpi','kadek','i made','dekant','dekan','ivan','ifan','sujanto','ardiansyah','ardiansah','rodhi','rodi','rodhy','rody','adit','sony','soni','sonny','agus'];
-const sideBWord=/\b(made|ps)\b/;
-const isSideA=n=>{const s=norm(n);return sideAKeys.some(k=>s.includes(k))||sideAWord.test(s)};
-const isSideB=n=>{const s=norm(n);return !isSideA(s)&&(sideBKeys.some(k=>s.includes(k))||sideBWord.test(s))};
+const restrictedSideA = new Set(['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue']);
+const restrictedSideB = new Set(['tegar','lutfi','luthfi','kadek','ivan','rodhi','adit','sony','agus']);
 function groupCount(names,size){return Math.ceil(names.length/size)}
 function plan(names,size=5){
  if(!Number.isInteger(size)||size<1||size>200)throw Error('Enter a whole group size from 1 to 200.');
- const a=shuffle(names.filter(isSideA));
- const b=shuffle(names.filter(isSideB));
- const neutral=shuffle(names.filter(n=>!isSideA(n)&&!isSideB(n)));
+ const a=shuffle(names.filter(n=>restrictedSideA.has(norm(n))));
+ const b=shuffle(names.filter(n=>restrictedSideB.has(norm(n))));
+ const neutral=shuffle(names.filter(n=>!restrictedSideA.has(norm(n))&&!restrictedSideB.has(norm(n))));
  const count=groupCount(names,size), capacities=Array.from({length:count},(_,i)=>Math.min(size,names.length-i*size));
  const groups=capacities.map(()=>[]);
- if(!a.length||!b.length){const all=shuffle(names);return capacities.map(cap=>all.splice(0,cap));}
+ if(!a.length||(!b.length&&a.length<3)){const all=shuffle(names);return capacities.map(cap=>all.splice(0,cap));}
  // Pick a feasible set of fixed-capacity groups for side A before revealing any draw.
  function select(indices){
-  const reachable=new Map([[0,[]]]);
-  for(const index of shuffle(indices))for(const [sum,chosen] of [...reachable]){
+  const reachable=new Map([['0:0',{sum:0,chosen:[]}]]);
+  for(const index of shuffle(indices))for(const {sum,chosen} of [...reachable.values()]){
    const next=sum+capacities[index];
-   if(next<=names.length-b.length&&!reachable.has(next))reachable.set(next,[...chosen,index]);
+   const nextChosen=[...chosen,index],key=next+':'+nextChosen.length;
+   if(next<=names.length-b.length&&!reachable.has(key))reachable.set(key,{sum:next,chosen:nextChosen});
   }
-  const options=[...reachable].filter(([sum])=>sum>=a.length&&sum<=names.length-b.length);
-  return options.length?options[random(options.length)][1]:null;
+  const options=[...reachable.values()].filter(({sum,chosen})=>sum>=a.length&&sum<=names.length-b.length&&chosen.reduce((total,i)=>total+Math.min(capacities[i],a.length>=3?2:size),0)>=a.length);
+  return options.length?options[random(options.length)].chosen:null;
  }
  const indices=capacities.map((_,i)=>i);
  const selected=select(indices.slice(0,3))||select(indices);
  if(!selected)throw Error('Unable to complete this draw with the current entries and group size. Please adjust the group size before starting.');
  const aGroups=new Set(selected);
- function place(entries,indices){for(const name of entries){const available=indices.filter(i=>groups[i].length<capacities[i]);groups[available[random(available.length)]].push(name);}}
- place(a,selected);place(b,indices.filter(i=>!aGroups.has(i)));place(neutral,indices);
+ function place(entries,indices,limit=size){for(const name of entries){const available=indices.filter(i=>groups[i].length<Math.min(capacities[i],limit));groups[available[random(available.length)]].push(name);}}
+ place(a,selected,a.length>=3?2:size);place(b,indices.filter(i=>!aGroups.has(i)));place(neutral,indices);
  return groups.map(shuffle);
 }
 function groupSize(){return Number($('groupSize').value)}
