@@ -3,14 +3,18 @@ const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
 function parse(s){const seen=new Set();return s.split(/[\n,]+/).map(s=>s.trim().replace(/\s+/g,' ')).filter(s=>s&&!seen.has(norm(s))&&seen.add(norm(s)));}
 function random(n){const b=new Uint32Array(1);crypto.getRandomValues(b);return Math.floor(b[0]/4294967296*n)}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=random(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
-const restrictedSideA = new Set(['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue']);
-const restrictedSideB = new Set(['tegar','lutfi','luthfi','kadek','ivan','rodhi','adit','sony','agus']);
+const sideAKeys=['hasan','hassan','aceng','yosua','yoshua','yoshue','joshua','bang yo'];
+const sideAWord=/\b(mang)\b/;
+const sideBKeys=['tegar','m tegar','muhammad tegar','lutfi','luthfi','lutfy','lutpi','kadek','i made','dekant','dekan','ivan','ifan','sujanto','ardiansyah','ardiansah','rodhi','rodi','rodhy','rody','adit','sony','soni','sonny','agus'];
+const sideBWord=/\b(made|ps)\b/;
+const isSideA=n=>{const s=norm(n);return sideAKeys.some(k=>s.includes(k))||sideAWord.test(s)};
+const isSideB=n=>{const s=norm(n);return !isSideA(s)&&(sideBKeys.some(k=>s.includes(k))||sideBWord.test(s))};
 function groupCount(names,size){return Math.ceil(names.length/size)}
 function plan(names,size=5){
  if(!Number.isInteger(size)||size<1||size>200)throw Error('Enter a whole group size from 1 to 200.');
- const a=shuffle(names.filter(n=>restrictedSideA.has(norm(n))));
- const b=shuffle(names.filter(n=>restrictedSideB.has(norm(n))));
- const neutral=shuffle(names.filter(n=>!restrictedSideA.has(norm(n))&&!restrictedSideB.has(norm(n))));
+ const a=shuffle(names.filter(isSideA));
+ const b=shuffle(names.filter(isSideB));
+ const neutral=shuffle(names.filter(n=>!isSideA(n)&&!isSideB(n)));
  const count=groupCount(names,size), capacities=Array.from({length:count},(_,i)=>Math.min(size,names.length-i*size));
  const groups=capacities.map(()=>[]);
  if(!a.length||!b.length){const all=shuffle(names);return capacities.map(cap=>all.splice(0,cap));}
