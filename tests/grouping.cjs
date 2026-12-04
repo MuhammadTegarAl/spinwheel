@@ -1,15 +1,23 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx={crypto:require('node:crypto').webcrypto};vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8').split('function groupSize')[0]+';this.api={plan,parse,norm,groupCount};',ctx);
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8').split('function groupSize')[0]+';this.api={plan,parse,norm};',ctx);
 const {plan,parse,norm}=ctx.api;
-const a=['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue'];
-const b=['tegar','lutfi','luthfi','kadek','ivan','rodhi','adit','sony','agus'];
-let checks=0,separated=false,together=false,unknownWithA=false;
-function check(names,size){let groups=plan(names,size),flat=groups.flat();assert.equal(flat.length,names.length);assert.equal(new Set(flat).size,names.length);assert.ok(names.every(n=>flat.includes(n)));assert.ok(groups.every(g=>g.length>0&&g.length<=size));for(const g of groups)assert.ok(!(g.some(n=>a.includes(norm(n)))&&g.some(n=>b.includes(norm(n)))));checks++;return groups;}
-for(let size=1;size<=20;size++)for(let ac=0;ac<=a.length;ac++)for(let bc=0;bc<=b.length;bc++)for(let nc of [0,1,5,15]){let names=[...a.slice(0,ac),...b.slice(0,bc),...Array.from({length:nc},(_,i)=>'Unknown '+i)].map((n,i)=>i%2?n.toUpperCase():n);check(names,size);}
-for(let i=0;i<300;i++){const groups=check(['Hasan','Aldi','Yosua','Tegar','Adam','Unknown','Budi','Bayu','Yodi','Fauzan','Choice 1','Choice 2','Choice 3','Choice 4','Choice 5'],5);if(groups.some(g=>['Hasan','Aldi','Yosua'].every(n=>g.includes(n))))together=true;else separated=true;if(groups.some(g=>g.includes('Unknown')&&g.some(n=>a.includes(norm(n)))))unknownWithA=true;}
-assert.ok(separated&&together&&unknownWithA,'No mandatory trio or companion whitelist');
-check(['  MANG   HASAN  ','  LuThFi  ','Other'],1);
-for(let size of [0,-1,1.5,201,NaN])assert.throws(()=>plan(['A'],size));
+const sideA=['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue'],sideB=['tegar','lutfi','luthfi','kadek','ivan','rodhi','adit','sony','agus'];
+let checks=0;
+function check(names,size){
+ const ac=names.filter(n=>sideA.includes(norm(n))).length,bc=names.filter(n=>sideB.includes(norm(n))).length;
+ const full=Math.floor(names.length/size),remainder=names.length%size;
+ let feasible=!ac||!bc;
+ for(let k=0;k<=full;k++)for(let useLast=0;useLast<=1;useLast++){const capacity=k*size+useLast*remainder;if(capacity>=ac&&capacity<=names.length-bc)feasible=true;}
+ if(!feasible){assert.throws(()=>plan(names,size));checks++;return;}
+ const groups=plan(names,size),flat=groups.flat();assert.equal(groups.length,Math.ceil(names.length/size));assert.equal(flat.length,names.length);assert.equal(new Set(flat).size,names.length);assert.ok(names.every(n=>flat.includes(n)));
+ groups.forEach((g,i)=>{assert.equal(g.length,Math.min(size,names.length-i*size));assert.ok(!(g.some(n=>sideA.includes(norm(n)))&&g.some(n=>sideB.includes(norm(n)))));});checks++;return groups;
+}
+for(let size=1;size<=20;size++)for(let ac=0;ac<=7;ac++)for(let bc=0;bc<=9;bc++)for(let nc of [0,1,5,15])check([...sideA.slice(0,ac),...sideB.slice(0,bc),...Array.from({length:nc},(_,i)=>'Other '+i)].map((n,i)=>i%2?n.toUpperCase():n),size);
+const screenshot=['kadek','fauzan','pathan','sony','hedy','jonatan','yudit','alfo','ivan','adit','agus','yodi','budi','dwika','lutfi','tegar','rinaldi','adam','yoshua'];
+let split=false,together=false;
+for(let i=0;i<500;i++){const g=check(screenshot,5);assert.deepEqual(Array.from(g,x=>x.length),[5,5,5,4]);assert.ok(!g[3].some(n=>['rinaldi','yoshua'].includes(n)));if(g.some(x=>x.includes('rinaldi')&&x.includes('yoshua')))together=true;else split=true;}
+assert.ok(split&&together);check(['  MANG   HASAN  ','LuThFi','Other'],1);
+for(const size of [0,-1,1.5,201,NaN])assert.throws(()=>plan(['A'],size));
 assert.equal(parse('Adam, ADAM\n adam ,  Mang   Hasan\nMANG HASAN').length,2);
-console.log(`${checks} checks passed: cross-group exclusions only; trio can split or share; unrestricted entries mix freely.`);
+console.log(`${checks} checks passed, including 500 repetitions of the exact 19-person regression; fixed groups, exclusions, case and infeasible inputs.`);

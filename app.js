@@ -5,33 +5,32 @@ function random(n){const b=new Uint32Array(1);crypto.getRandomValues(b);return M
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=random(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 const restrictedSideA = new Set(['hasan','mang hasan','aldi','rinaldi','yosua','yoshua','yoshue']);
 const restrictedSideB = new Set(['tegar','lutfi','luthfi','kadek','ivan','rodhi','adit','sony','agus']);
-function groupCount(names,size){
- const a=names.filter(n=>restrictedSideA.has(norm(n))).length;
- const b=names.filter(n=>restrictedSideB.has(norm(n))).length;
- return Math.max(Math.ceil(names.length/size),Math.ceil(a/size)+Math.ceil(b/size));
-}
+function groupCount(names,size){return Math.ceil(names.length/size)}
 function plan(names,size=5){
  if(!Number.isInteger(size)||size<1||size>200)throw Error('Enter a whole group size from 1 to 200.');
  const a=shuffle(names.filter(n=>restrictedSideA.has(norm(n))));
  const b=shuffle(names.filter(n=>restrictedSideB.has(norm(n))));
  const neutral=shuffle(names.filter(n=>!restrictedSideA.has(norm(n))&&!restrictedSideB.has(norm(n))));
- const count=groupCount(names,size), groups=Array.from({length:count},()=>[]), sides=Array(count).fill(null);
- // Randomly interleave both restricted sets, reserving enough capacity for all remaining entries.
- const pending=shuffle([...a.map(name=>({name,side:'a'})),...b.map(name=>({name,side:'b'}))]);
- let leftA=a.length,leftB=b.length;
- for(const entry of pending){
-  if(entry.side==='a')leftA--;else leftB--;
-  const candidates=groups.map((_,i)=>i).filter(i=>{
-   if(groups[i].length>=size||(sides[i]&&sides[i]!==entry.side))return false;
-   let freeA=0,freeB=0,empty=0;
-   groups.forEach((g,j)=>{const side=j===i?entry.side:sides[j];const capacity=size-g.length-(j===i?1:0);if(side==='a')freeA+=capacity;else if(side==='b')freeB+=capacity;else empty++;});
-   return Math.ceil(Math.max(0,leftA-freeA)/size)+Math.ceil(Math.max(0,leftB-freeB)/size)<=empty;
-  });
-  if(!candidates.length)throw Error('Unable to group these entries. Please try another group size.');
-  const target=candidates[random(candidates.length)];groups[target].push(entry.name);sides[target]=entry.side;
+ const count=groupCount(names,size), capacities=Array.from({length:count},(_,i)=>Math.min(size,names.length-i*size));
+ const groups=capacities.map(()=>[]);
+ if(!a.length||!b.length){const all=shuffle(names);return capacities.map(cap=>all.splice(0,cap));}
+ // Pick a feasible set of fixed-capacity groups for side A before revealing any draw.
+ function select(indices){
+  const reachable=new Map([[0,[]]]);
+  for(const index of shuffle(indices))for(const [sum,chosen] of [...reachable]){
+   const next=sum+capacities[index];
+   if(next<=names.length-b.length&&!reachable.has(next))reachable.set(next,[...chosen,index]);
+  }
+  const options=[...reachable].filter(([sum])=>sum>=a.length&&sum<=names.length-b.length);
+  return options.length?options[random(options.length)][1]:null;
  }
- for(const name of neutral){const available=groups.map((_,i)=>i).filter(i=>groups[i].length<size);const target=available[random(available.length)];groups[target].push(name);}
- return shuffle(groups.filter(g=>g.length)).map(shuffle);
+ const indices=capacities.map((_,i)=>i);
+ const selected=select(indices.slice(0,3))||select(indices);
+ if(!selected)throw Error('Unable to complete this draw with the current entries and group size. Please adjust the group size before starting.');
+ const aGroups=new Set(selected);
+ function place(entries,indices){for(const name of entries){const available=indices.filter(i=>groups[i].length<capacities[i]);groups[available[random(available.length)]].push(name);}}
+ place(a,selected);place(b,indices.filter(i=>!aGroups.has(i)));place(neutral,indices);
+ return groups.map(shuffle);
 }
 function groupSize(){return Number($('groupSize').value)}
 let activeSize=5;
